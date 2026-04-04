@@ -108,40 +108,40 @@ h1 {
 
 /* Table Styles */
 .white-round {
-        width: 13px;
-        height: 13px;
-        background-color: var(--bgwhite);
-        border-radius: 50%;
-        border: 1px solid var(--bggrey);
-    }
+    width: 13px;
+    height: 13px;
+    background-color: var(--bgwhite);
+    border-radius: 50%;
+    border: 1px solid var(--bggrey);
+}
 .red-round {
-        width: 12px;
-        height: 12px;
-        background-color:  var(--bgred);
-        border-radius: 50%;
-        border: 1px solid var(--bbred);
-    }
+    width: 12px;
+    height: 12px;
+    background-color:  var(--bgred);
+    border-radius: 50%;
+    border: 1px solid var(--bbred);
+}
 .green-round {
-        width: 12px;
-        height: 12px;
-        background-color:  var(--bggreen);
-        border-radius: 50%;
-        border: 1px solid var(--bbgreen);
-    }
+    width: 12px;
+    height: 12px;
+    background-color:  var(--bggreen);
+    border-radius: 50%;
+    border: 1px solid var(--bbgreen);
+}
 .yellow-round {
-        width: 12px;
-        height: 12px;
-        background-color:  var(--bgyellow);
-        border-radius: 50%;
-        border: 1px solid var(--bbyellow);
-    }
+    width: 12px;
+    height: 12px;
+    background-color:  var(--bgyellow);
+    border-radius: 50%;
+    border: 1px solid var(--bbyellow);
+}
 .orange-round {
-        width: 12px;
-        height: 12px;
-        background-color:  var(--bgorange);
-        border-radius: 50%;
-        border: 1px solid var(--bborange);
-    }
+    width: 12px;
+    height: 12px;
+    background-color:  var(--bgorange);
+    border-radius: 50%;
+    border: 1px solid var(--bborange);
+}
 
 table {
     width: auto;
@@ -179,9 +179,10 @@ th {
     left: 50%;
     transform: translateX(-50%);
     margin-bottom: 8px;
-    padding: 6px 10px;
-    background: var(--color-scheme-text-color);
-    color: var(--color-scheme-background);
+    padding: 5px 10px;
+    background: var(--color-scheme-background);
+    color: var(--color-scheme-text-color);
+    border: 1px solid var(--mborder);
     font-size: 12px;
     white-space: nowrap;
     border-radius: 4px;
@@ -282,12 +283,7 @@ td span[title] {
         flex-direction: column;
         align-items: flex-start;
         gap: 2px;
-        /* font-size kept at default - no change */
         margin: 2px 2px 3px;
-    }
-    
-    .h1_ext {
-        /* font-size kept at default - no change */
     }
     
     .table-scope {
@@ -306,10 +302,6 @@ td span[title] {
         width: 100%;
         margin-top: 3px;
         padding-bottom: 2px;
-    }
-    
-    .copyright span {
-        /* font-size kept at default - no change */
     }
     
     table, thead, tbody, th, td, tr {
@@ -340,96 +332,73 @@ td span[title] {
         display: none;
     }
 
-    /* Show container name, status, image, digest, size, and created cells */
+    /* Show only specific td elements with data-label attributes */
     td[data-label="Container Name"],
     td[data-label="Status"],
     td[data-label="Image"],
-    td[data-label="Digest"],
-    td[data-label="Size"],
-    td[data-label="Created"] {
-        display: block;
+    td[data-label="Digest"] {
+        display: block !important;
         border: none;
         padding: 3px 0;
-        line-height: 1.0;
+        line-height: 1.2;
         background: transparent;
     }
 
-    /* Container name styling - with size and date in same line */
+    /* Container name styling */
     td[data-label="Container Name"] {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
         font-weight: bold;
-        margin-bottom: 4px;
+        margin-bottom: 8px;
         color: var(--mapp);
         border-bottom: 1px dotted var(--mborder);
         padding: 0 0 6px 0;
-        flex-wrap: wrap;
-        gap: 4px;
     }
     
-    .container-name-text {
-        font-weight: bold;
+    td[data-label="Container Name"] .nowrap-container {
         white-space: normal;
         word-break: break-word;
-        flex: 1 1 auto;
-    }
-    
-    .container-meta {
-        display: flex;
-        gap: 8px;
-        font-weight: normal;
-        font-size: 0.9em;
-        color: var(--color-scheme-text-color);
-        flex-wrap: wrap;
-        justify-content: flex-end;
-    }
-    
-    .container-size, .container-date {
-        white-space: nowrap;
-    }
-    
-    .container-size {
-        color: var(--success);
-    }
-    
-    .container-date {
-        color: var(--primary);
+        display: block;
     }
 
-    /* Status cell styling - inline with label */
+    /* Status cell styling - ensure the round icons are visible */
     td[data-label="Status"] {
-        display: flex;
+        display: flex !important;
         align-items: center;
         gap: 8px;
-        margin-bottom: 4px;
+        margin-bottom: 6px;
+        padding: 3px 0;
+        min-height: 20px;
     }
     
     td[data-label="Status"]:before {
         content: "Status:";
         font-weight: 600;
         color: var(--mapp);
-        min-width: 50px;
+        min-width: 60px;
+        flex-shrink: 0;
     }
     
     td[data-label="Status"] .status-round {
-        transform: scale(0.8);
+        display: inline-block !important;
+        transform: scale(1);
         margin: 0;
+        width: 14px;
+        height: 14px;
     }
 
-    /* Image cell styling - inline with label */
+    /* Image cell styling */
     td[data-label="Image"] {
-        display: flex;
+        display: flex !important;
         align-items: center;
         gap: 8px;
-        margin-bottom: 4px;
+        margin-bottom: 6px;
     }
     
     td[data-label="Image"]:before {
         content: "Image:";
         font-weight: 600;
         color: var(--mapp);
-        min-width: 50px;
+        min-width: 60px;
+        flex-shrink: 0;
     }
     
     td[data-label="Image"] span {
@@ -438,16 +407,13 @@ td span[title] {
         text-overflow: ellipsis;
         flex: 1;
         min-width: 0;
-        max-width: 100%;
-        display: inline-block;
     }
 
-    /* Digest cell styling - inline with label with ellipsis */
+    /* Digest cell styling */
     td[data-label="Digest"] {
-        display: flex;
+        display: flex !important;
         align-items: center;
         gap: 8px;
-        margin-bottom: 4px;
         font-family: monospace;
         font-size: 1.0em;
     }
@@ -456,7 +422,8 @@ td span[title] {
         content: "Digest:";
         font-weight: 600;
         color: var(--mapp);
-        min-width: 50px;
+        min-width: 60px;
+        flex-shrink: 0;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     }
     
@@ -466,15 +433,13 @@ td span[title] {
         text-overflow: ellipsis;
         flex: 1;
         min-width: 0;
-        max-width: 100%;
-        display: inline-block;
     }
 
-    /* Hide count on mobile */
+    /* Hide count, size, and created on mobile */
     td[data-label="Count"],
     td[data-label="Size"],
     td[data-label="Created"] {
-        display: none;
+        display: none !important;
     }
 
     #logContent {
