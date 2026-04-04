@@ -12,6 +12,7 @@ import requests
 import logging
 import platform
 import subprocess
+import re
 import schedule
 import random
 import threading
@@ -29,6 +30,20 @@ from requests.exceptions import (
     ConnectionError,
     RequestException
 )
+
+HTTP_SHORT = {
+    400: "bad-request",
+    401: "unauthorized",
+    403: "forbidden",
+    404: "not-found",
+    408: "timeout",
+    409: "conflict",
+    429: "rate-limit",
+    500: "server-error",
+    502: "bad-gateway",
+    503: "unavailable",
+    504: "gateway-timeout",
+}
 
 default_start_times = ["03:00"]
 upgrade_mode = True
@@ -94,13 +109,21 @@ def get_docker_engine_info() -> dict:
     """Fetch Docker node name and version."""
     try:
         docker_client = docker.DockerClient(base_url=platform_base_url)
+        info = docker_client.info()
+        version = docker_client.version()
+
         return {
-            "docker_engine_name": docker_client.info().get("Name", ""),
-            "docker_version": docker_client.version().get("Version", "")
+            "docker_engine_name": info.get("Name", ""),
+            "docker_version": version.get("Version", "")
         }
-    except (DockerException, Exception) as e:
-        logger.error(f"Error fetching Docker info: {e}.")
-        return {"docker_engine_name": "N/A", "docker_version": "N/A"}
+
+    except DockerException:
+        logger.error("Docker engine unavailable")
+    except Exception:
+        logger.error("Failed to fetch Docker engine info")
+
+    return {"docker_engine_name": "N/A", "docker_version": "N/A"}
+
 
 
 def get_containerd_version():
@@ -115,33 +138,36 @@ def get_containerd_version():
 
 
 def get_compose_version() -> dict:
-    """Return Docker Compose version as a dict: {'docker_compose_version': '<version>'}, or 'N/A' if not found."""
-    def extract_version(output):
-        for line in output.splitlines():
-            if 'version' in line.lower():
-                if 'v' in line and '.' in line:
-                    version = line.split('v')[-1].split()[0]
-                    if version.replace('.', '').isdigit():
-                        return version
-                for part in line.split():
-                    if part[0].isdigit() and '.' in part:
-                        version = part.split(',')[0]
-                        if version.replace('.', '').isdigit():
-                            return version
-        return None
+    """Return Docker Compose version as a dict:
+    {'docker_compose_version': '<version>'} or 'N/A' if not found.
+    """
 
-    commands = [
-        ["docker", "compose", "version"],
-        ["docker-compose", "version"]
-    ]
+    version_regex = re.compile(
+        r"(?:v)?(\d+\.\d+\.\d+(?:[-+][\w\.]+)?)"
+    )
+
+    commands = (
+        ("docker", "compose", "version"),
+        ("docker-compose", "version"),
+    )
 
     for cmd in commands:
         try:
-            result = subprocess.run(cmd, capture_output=True, text=True, check=True)
-            version = extract_version(result.stdout)
-            if version:
-                return {"docker_compose_version": version}
-        except (FileNotFoundError, subprocess.CalledProcessError):
+            result = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=True,
+            )
+
+            output = f"{result.stdout}\n{result.stderr}"
+
+            match = version_regex.search(output)
+            if match:
+                return {"docker_compose_version": match.group(1)}
+
+        except (FileNotFoundError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
             continue
 
     return {"docker_compose_version": "N/A"}
@@ -165,28 +191,29 @@ def send_message(message: str):
                 return response
     
             except HTTPError as e:
-                status = e.response.status_code if e.response else "?"
-                logger.error(f"[{attempt+1}/{max_attempts}] HTTP {status}")
+                code = e.response.status_code if e.response else None
+                msg = HTTP_SHORT.get(code, "http-error" if code else "no-response")
+                logger.error(f"[{attempt+1}/{max_attempts}] {msg}")
     
             except Timeout:
-                logger.error(f"[{attempt+1}/{max_attempts}] Timeout")
+                logger.error(f"[{attempt+1}/{max_attempts}] timeout")
     
             except ConnectionError as e:
                 msg = str(e).lower()
                 if "name resolution" in msg or "failed to resolve" in msg:
-                    logger.error(f"[{attempt+1}/{max_attempts}] DNS resolution failed")
+                    logger.error(f"[{attempt+1}/{max_attempts}] dns-failed")
                 else:
-                    logger.error(f"[{attempt+1}/{max_attempts}] Connection error")
+                    logger.error(f"[{attempt+1}/{max_attempts}] connection-error")
     
             except RequestException:
-                logger.error(f"[{attempt+1}/{max_attempts}] Request error")
+                logger.error(f"[{attempt+1}/{max_attempts}] request-error")
     
             if attempt == max_attempts - 1:
-                logger.error("Max retries exhausted")
+                logger.error("max-retries")
                 raise
     
             backoff = (2 ** attempt) + random.uniform(0, 1)
-            logger.warning(f"Retry in {backoff:.1f}s...")
+            logger.warning(f"retry-in {backoff:.1f}s")
             time.sleep(backoff)
 
     def to_html_format(message: str) -> str:
