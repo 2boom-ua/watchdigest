@@ -422,7 +422,7 @@ def get_registry_digest(registry: str, owner: str, image: str, tag: str) -> str:
                 time.sleep(retry_delay)
 
     except requests.exceptions.RequestException as e:
-        logger.error(f"Request error: {e}.")
+        logger.error(f"Registry error: {type(e).__name__}")
 
     return digest
 
