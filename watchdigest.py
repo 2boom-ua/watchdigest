@@ -366,8 +366,11 @@ def get_non_dangling_images() -> List[Dict[str, str]]:
 
 def get_registry_digest(registry: str, owner: str, image: str, tag: str) -> str:
     """Retrieve the latest digest for a Docker image from a registry."""
-    digest = ""
-    max_retries, retry_delay = 3, 2
+    max_retries = 5
+    timeout = (5, 20)
+    time.sleep(1.5)
+    retry_statuses = {429, 500, 502, 503, 504}
+    auth_params = None
 
     if registry in ["lscr.io", "ghcr.io"]:
         auth_url = f"https://ghcr.io/token?scope=repository:{owner}/{image}:pull"
@@ -383,48 +386,62 @@ def get_registry_digest(registry: str, owner: str, image: str, tag: str) -> str:
         auth_url = f"https://{registry}/v2/token"
         manifest_url = f"https://{registry}/v2/{owner}/{image}/manifests/{tag}"
 
-    try:
-        response_token = requests.get(auth_url, params=auth_params if registry in ["docker.io", "registry.hub.docker.com"] else None)
-        if response_token.status_code == 200:
-            token = response_token.json().get("token", "")
-        else:
-            return digest
+    accept = ", ".join([
+        "application/vnd.docker.distribution.manifest.v2+json",
+        "application/vnd.docker.distribution.manifest.list.v2+json",
+        "application/vnd.oci.image.manifest.v1+json",
+        "application/vnd.oci.image.index.v1+json",
+    ])
+    name = f"{registry}/{owner}/{image}:{tag}"
 
-        headers = {
-            "Authorization": f"Bearer {token}",
-            "Accept": ", ".join([
-                "application/vnd.docker.distribution.manifest.v2+json",
-                "application/vnd.docker.distribution.manifest.list.v2+json",
-                "application/vnd.oci.image.manifest.v1+json",
-                "application/vnd.oci.image.index.v1+json",
-            ])
-        }
+    for attempt in range(max_retries):
+        wait = (3 * 2 ** attempt) + random.uniform(0, 1)  # 3, 6, 12, 24 с
+        try:
+            resp = requests.get(auth_url, params=auth_params, timeout=timeout)
+            if resp.status_code in retry_statuses:
+                ra = resp.headers.get("Retry-After", "")
+                if ra.isdigit():
+                    wait = min(int(ra), 60)
+                raise RequestException(f"manifest HTTP {resp.status_code}")
+            if resp.status_code != 200:
+                logger.error(f"Token request failed for {name}: HTTP {resp.status_code}")
+                return ""
 
-        for attempt in range(max_retries):
-            response = requests.get(manifest_url, headers=headers)
-            if response.status_code == 200:
-                digest = response.headers.get("Docker-Content-Digest", "")
+            body = resp.json()
+            token = body.get("token") or body.get("access_token") or ""
+
+            resp = requests.get(
+                manifest_url,
+                headers={"Authorization": f"Bearer {token}", "Accept": accept},
+                timeout=timeout,
+            )
+            if resp.status_code in retry_statuses:
+                raise RequestException(f"manifest HTTP {resp.status_code}")
+
+            if resp.status_code == 200:
+                digest = resp.headers.get("Docker-Content-Digest", "")
                 if digest:
                     return digest
-                else:
-                    manifest_data = response.json()
-                    if "manifests" in manifest_data:
-                        for manifest in manifest_data["manifests"]:
-                            if manifest.get("mediaType") in [
-                                "application/vnd.docker.distribution.manifest.v2+json",
-                                "application/vnd.oci.image.manifest.v1+json"
-                            ]:
-                                return manifest["digest"]
-            elif response.status_code == 401:
-                logger.error(f"Authentication failed for {manifest_url}.")
-                return digest
-            else:
-                time.sleep(retry_delay)
+                for manifest in resp.json().get("manifests", []):
+                    if manifest.get("mediaType") in [
+                        "application/vnd.docker.distribution.manifest.v2+json",
+                        "application/vnd.oci.image.manifest.v1+json",
+                    ]:
+                        return manifest["digest"]
+                logger.error(f"No digest in response for {name}.")
+                return ""
 
-    except requests.exceptions.RequestException as e:
-        logger.error(f"Registry error: {type(e).__name__}")
+            logger.error(f"Manifest request failed for {name}: HTTP {resp.status_code}")
+            return ""
 
-    return digest
+        except (RequestException, ValueError) as e:
+            logger.warning(f"[{attempt + 1}/{max_retries}] {name}: {type(e).__name__}: {e}")
+
+        if attempt < max_retries - 1:
+            time.sleep(wait)
+
+    logger.error(f"Giving up on {name} after {max_retries} attempts.")
+    return ""
 
 
 def get_outdated_digests() -> List[dict]:
@@ -672,7 +689,7 @@ def pull_and_restart_outdated_images():
                 logger.info(f"Restarting container {container_name} using docker compose in {working_dir}.")
                 try:
                     compose_cmd = get_compose_command()
-                    base_args = ["-f", compose_file_name, "up", "-d"]
+                    base_args = ["-f", compose_file_name, "up", "-d", "--no-deps"]
 
                     if image.startswith("library/"):
                         container_args = []
